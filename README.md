@@ -74,34 +74,14 @@
 git clone https://github.com/linrang15/JYPN_InterviewQuestions.git
 cd JYPN_InterviewQuestions
 
-# 2. 建议使用虚拟环境
-python -m venv .venv
-.venv\Scripts\activate        # Windows
-# source .venv/bin/activate   # macOS / Linux
+# 2. 一键编译
+需要安装 python环境 3.10+
+点击  build.bat 文件 ，一件进行编译
 
 # 3. 安装依赖
 pip install -r requirements.txt
 
-# 4. 启动（二选一）
-python src/app/main.py
-# 或
-cd src && python -m app.main
-```
-
-`requirements.txt`：
-
-```
-PySide6>=6.6
-requests>=2.31
-pypinyin>=0.50
-pyinstaller>=6.5   # 仅打包时需要
-```
-
-# 测试
-
-```bash
-python tools/full_test.py
-```
+exe执行文件 编译完成后 --./dist/豆瓣热映.exe
 
 覆盖网络层重试/限速/缓存、城市切换与过滤、城市拼音分组排序、三栏榜单、搜索的「本城命中 / 全站回退 / 无结果」三分支、
 详情与快速连点竞态、购票免责声明与光效按钮、深/浅主题切换与持久化、五个接口的离线缓存回落、无缓存错误态与重试、设置持久化，
@@ -111,7 +91,7 @@ python tools/full_test.py
 
 # 打包（Windows）
 
-前提：Windows 10/11 x64。仓库内置 Python 3.12.10 官方安装包：双击 `vendor\python-3.12.10-amd64.exe`，第一屏勾选 **Add python.exe to PATH** 后 Install Now；若命令仍指向 Microsoft Store 占位别名，在「设置 → 应用 → 高级应用设置 → 应用执行别名」关闭 python.exe / python3.exe。已装 Python 3.10–3.13 的机器可跳过安装。安装包与 python.org 官方大小一致（26,964,224 字节），sha256 `67b5635e80ea51072b87941312d00ec8927c4db9ba18938f7ad2d27b328b95fb`。
+前提：Windows 10/11 x64。仓库内置(AMD) Python 3.12.10 官方安装包：双击 `vendor\python-3.12.10-amd64.exe`，第一屏勾选 **Add python.exe to PATH** 后 Install Now；若命令仍指向 Microsoft Store 占位别名，在「设置 → 应用 → 高级应用设置 → 应用执行别名」关闭 python.exe / python3.exe。已装 Python 3.10–3.13 的机器可跳过安装。安装包与 python.org 官方大小一致（26,964,224 字节），sha256 `67b5635e80ea51072b87941312d00ec8927c4db9ba18938f7ad2d27b328b95fb`。
 
 方式一（自动）：双击 `build.bat`，脚本会自动创建 `.venv`、安装依赖、打包，并把产物复制到 `Releases\豆瓣热映.exe`。
 
@@ -127,32 +107,19 @@ python -m PyInstaller build.spec --noconfirm
 产物为 `dist\豆瓣热映.exe`：单文件、无控制台窗口、带应用图标。`build.spec` 中 `icon='assets/icon.ico'` 指定图标，`hiddenimports=['PySide6.QtNetwork']` 确保异步海报加载模块被打入。
 
 1. 从 GitHub 下载 ZIP 后解压：
-   ```bat
-   git clone https://github.com/linrang15/JYPN_InterviewQuestions.git
-   ```
+-- git clone https://github.com/linrang15/JYPN_InterviewQuestions.git
+
 2. 该电脑若未装 Python，先双击 `vendor\python-3.12.10-amd64.exe` 安装（勾选 Add to PATH）；再执行 `build.bat` 生成 exe。也可以直接把已打好的 `Releases\豆瓣热映.exe` 拷贝过去（单文件，无需安装 Python）。
-3. 双击运行。首次启动时 Windows SmartScreen 可能提示「Windows 已保护你的电脑」，点击「更多信息」→「仍要运行」；杀毒软件误报时加入信任即可。
+3. 双击运行。首次启动时 Windows SmartScreen 可能提示「Windows 已保护你的电脑」，点击「更多信息」→「仍要运行」；杀毒软件误报时加入信任。
 4. 日志与缓存位于 `%LOCALAPPDATA%\DoubanTools\`（`app.log` 与 `cache\`），排查问题时可直接查看。
 
-# 上传到 GitHub Release
 
-```bash
-gh release create v1.0.0 "Releases/豆瓣热映.exe" --title "v1.0.0" --notes "首个可运行版本"
-```
 
-运行环境要求：Windows 10/11 x64，需安装 Microsoft Visual C++ 2015-2022 运行库（多数系统已自带）。PyInstaller 不支持跨平台交叉编译，因此 exe 必须在 Windows 上构建。
+运行环境要求：Windows 10/11 x64，需安装 Microsoft Visual C++ 2015-2022 运行库（多数系统已自带）。PyInstaller 不支持跨平台交叉编译，（开发环境是Linux系统）因此 exe 必须在 Windows 上构建.
 
 # 数据来源与接口
 
-豆瓣未提供公开 API，本项目使用其网页端与移动端接口，均为公开可访问地址：
-
-| 用途 | 地址 | 说明 |
-| --- | --- | --- |
-| 城市清单 | `https://movie.douban.com/cinema/nowplaying/{city}/` | 同页解析 `city-item` 的 uid，去重后共 343 城 |
-| 正在热映 | 同上 | `li.list-item` 的 `data-subject` / `data-title` / `data-score` / `data-release` / `data-duration` / `data-votecount`，海报在 `li.poster img` |
-| 搜索 | `https://movie.douban.com/j/subject_suggest?q={kw}` | JSON，需带 Referer |
-| 榜单 | `https://movie.douban.com/j/search_subjects?type=movie&tag=热门\|华语\|欧美&sort=recommend` | JSON，各 20 条 |
-| 影片详情 | `https://m.douban.com/rexxar/api/v2/movie/{id}?for_mobile=1` | 移动端 JSON，需 Referer 设为 `m.douban.com` |
+豆瓣未提供公开 API，项目使用其网页端与移动端接口，均为公开可访问地址：
 
 已废弃/不可用（实测）：
 

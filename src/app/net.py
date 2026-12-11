@@ -17,7 +17,7 @@ from typing import Any, Dict, Optional
 
 import requests
 
-# ---------------------------------------------------------------- 常量
+#常量
 
 DEFAULT_TIMEOUT = 10          # 单次请求超时（秒）
 MAX_RETRIES = 3               # 含首次在内的最大尝试次数
@@ -39,7 +39,7 @@ class DoubanNetError(Exception):
     """网络层统一异常，message 可直接展示给用户。"""
 
 
-# ---------------------------------------------------------------- 数据来源标记
+#数据来源标记
 
 # 各 worker 线程并发取数，来源标记必须按线程隔离，避免读到别的请求留下的值。
 _local = threading.local()
@@ -54,7 +54,7 @@ def _mark_cache_used(used: bool) -> None:
     _local.from_cache = used
 
 
-# ---------------------------------------------------------------- 数据目录
+#数据目录
 
 def app_dir() -> Path:
     """应用数据目录：Windows 用 LOCALAPPDATA，其它平台用 ~/.local/share。"""
@@ -113,7 +113,7 @@ def clear_cache() -> int:
     return n
 
 
-# ---------------------------------------------------------------- 客户端
+#客户端
 
 class HttpClient:
     """带重试、限速与缓存的 HTTP 客户端。"""
@@ -217,7 +217,7 @@ class HttpClient:
         return data
 
 
-# ---------------------------------------------------------------- 预置客户端
+#预置客户端
 
 _web = HttpClient(referer=REFERER)
 _mobile = HttpClient(referer=MOBILE_REFERER)
