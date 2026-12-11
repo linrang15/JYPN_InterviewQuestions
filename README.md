@@ -59,7 +59,7 @@
 ├── build.bat              Windows 一键打包脚本
 ├── docs/
 │   └── screenshots/       界面截图
-├── tools/                 解析回归、接口探测与图标生成脚本
+├── tools/                 解析回归、全量测试、接口探测与图标生成脚本
 └── Releases/              本地打包产物（不入库，上传到 GitHub Release）
 ```
 
@@ -93,6 +93,16 @@ PySide6>=6.6
 requests>=2.31
 pyinstaller>=6.5   # 仅打包时需要
 ```
+
+## 测试
+
+```bash
+python tools/full_test.py
+```
+
+覆盖网络层重试/限速/缓存、城市切换与过滤、三栏榜单、搜索的「本城命中 / 全站回退 / 无结果」三分支、详情与快速连点竞态、购票免责声明、五个接口的离线缓存回落、无缓存错误态与重试、设置持久化，以及两种启动方式。测试需要联网，UI 以 `offscreen` 运行、不会弹窗；使用临时 HOME 目录，不会污染本机真实缓存与设置。
+
+另有离线解析回归：`python tools/check_parser.py`（优先使用本地 `gz.html`，缺失时联网验证）。
 
 ## 打包步骤（Windows）
 
