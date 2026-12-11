@@ -246,11 +246,19 @@ def test_startup(app: QApplication, window: MainWindow) -> None:
     if poster:
         candidates = [m for m in movies if m.cover][:6]
         need = max(1, len(candidates) - 1)
-        loaded = wait_until(
-            lambda: sum(1 for m in candidates
-                        if window._loader.pixmap(m.id) is not None) >= need,
-            60,
-        )
+        # 图片 CDN 偶发断流：对失败项重试加载（load 内部对在下载中的 key 去重）
+        loaded = False
+        end = time.time() + 90
+        while time.time() < end:
+            APP.processEvents()
+            if sum(1 for m in candidates
+                   if window._loader.pixmap(m.id) is not None) >= need:
+                loaded = True
+                break
+            for m in candidates:
+                if window._loader.pixmap(m.id) is None:
+                    window._loader.load(m.id, m.cover)
+            time.sleep(0.2)
         count = sum(1 for m in candidates if window._loader.pixmap(m.id) is not None)
         check("海报：异步下载进入内存缓存", loaded and count >= need,
               f"{count}/{len(candidates)} 张")
