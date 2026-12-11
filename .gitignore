@@ -4,6 +4,8 @@ __pycache__/
 *.log
 build/
 dist/
+Releases/
+*.exe
 
 # 本地抓取的页面与面试材料，不进入公开仓库
 gz.html

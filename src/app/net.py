@@ -128,13 +128,16 @@ class HttpClient:
             "Accept-Encoding": "gzip, deflate",
         })
         self._last_ts = 0.0
+        self._lock = threading.Lock()
 
     # -- 内部：限速 + 重试
     def _throttle(self) -> None:
-        wait = MIN_INTERVAL - (time.time() - self._last_ts)
-        if wait > 0:
-            time.sleep(wait)
-        self._last_ts = time.time()
+        # 同一客户端可能被多个 worker 线程使用，加锁保证请求间隔真正串行
+        with self._lock:
+            wait = MIN_INTERVAL - (time.time() - self._last_ts)
+            if wait > 0:
+                time.sleep(wait)
+            self._last_ts = time.time()
 
     def _request(self, url: str, params: Optional[Dict[str, Any]] = None) -> str:
         last_err = ""

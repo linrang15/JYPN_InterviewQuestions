@@ -53,10 +53,14 @@
 │           ├── detail_panel.py  影片详情面板
 │           ├── disclaimer.py    第三方购票免责声明对话框
 │           └── worker.py        后台取数线程
+├── assets/
+│   └── icon.ico           应用图标（多尺寸）
+├── build.spec             PyInstaller 打包配置
+├── build.bat              Windows 一键打包脚本
 ├── docs/
-│   └── screenshots/      界面截图
-├── tools/                 解析回归与接口探测脚本
-└── build.spec / build.bat / Releases/   Windows 打包阶段补充
+│   └── screenshots/       界面截图
+├── tools/                 解析回归、接口探测与图标生成脚本
+└── Releases/              本地打包产物（不入库，上传到 GitHub Release）
 ```
 
 说明：缓存读写与异常类型都收敛在 `net.py` 内（`DoubanNetError` / `clear_cache`），不再单独拆 utils 层，避免同一职责两处实现。
@@ -90,39 +94,50 @@ requests>=2.31
 pyinstaller>=6.5   # 仅打包时需要
 ```
 
-## 打包步骤
+## 打包步骤（Windows）
 
-> 当前进度：Windows 打包配置尚未提交，以下为计划步骤；打包与 Windows 10/11 实测在交付前补充。
+前提：Windows 10/11 x64，已安装 Python 3.10+，安装时勾选 **Add python.exe to PATH**。
+
+方式一（推荐）：双击 `build.bat`，脚本会自动创建 `.venv`、安装依赖、打包，并把产物复制到 `Releases\豆瓣热映.exe`。
+
+方式二（手动，在仓库根目录执行）：
+
+```bat
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python -m PyInstaller build.spec --noconfirm
+```
+
+产物为 `dist\豆瓣热映.exe`：单文件、无控制台窗口、带应用图标。`build.spec` 中 `icon='assets/icon.ico'` 指定图标，`hiddenimports=['PySide6.QtNetwork']` 确保异步海报加载模块被打入。
+
+### 拿到另一台电脑测试
+
+1. 在测试电脑上克隆仓库，或从 GitHub 下载 ZIP 后解压：
+   ```bat
+   git clone https://github.com/linrang15/JYPN_InterviewQuestions.git
+   ```
+2. 在该电脑执行 `build.bat` 生成 exe；也可以直接把已打好的 `Releases\豆瓣热映.exe` 拷贝过去（单文件，无需安装 Python）。
+3. 双击运行。首次启动时 Windows SmartScreen 可能提示「Windows 已保护你的电脑」，点击「更多信息」→「仍要运行」；杀毒软件误报时加入信任即可。
+4. 建议测试清单：
+   - 启动后是否展示当前城市「正在热映」列表（海报、片名、评分、上映日）。
+   - 城市下拉是否可输入过滤，切换城市后列表是否刷新。
+   - 搜索影片：命中本城热映时直接展示，未命中时回退全站结果并出现提示。
+   - 三栏「正在热映 / 高分评选 / 搜索结果」切换是否正常。
+   - 点击卡片是否展示详情（简介、评分、演职员、类型、国家/地区、上映日期、片长）。
+   - 首次点「选座购票」是否弹出第三方免责声明，确认后是否跳转浏览器。
+   - 断开网络后重启，是否回落到本地缓存并提示「数据可能不是最新」。
+5. 日志与缓存位于 `%LOCALAPPDATA%\DoubanTools\`（`app.log` 与 `cache\`），排查问题时可直接查看。
+
+### 上传到 GitHub Release
 
 ```bash
-pip install pyinstaller
-pyinstaller build.spec --noconfirm
+gh release create v1.0.0 "Releases/豆瓣热映.exe" --title "v1.0.0" --notes "首个可运行版本"
 ```
 
-或 Windows 下直接双击 `build.bat`。产物位于 `dist/豆瓣热映.exe`，复制到 `Releases/` 并上传到 GitHub Release 页面。
+也可在 GitHub 仓库的 Releases 页面手动创建并上传 `豆瓣热映.exe`。
 
-`build.spec` 关键配置：
-
-```python
-a = Analysis(
-    ['src/app/main.py'],
-    pathex=['src'],
-    hiddenimports=['PySide6.QtNetwork'],
-)
-pie = EXE(
-    a.pure,
-    a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
-    name='豆瓣热映',
-    console=False,        # 不显示控制台
-    upx=False,            # 不压缩，避免 Qt 插件被误杀
-    icon='assets/icon.ico',
-)
-```
-
-运行环境要求：Windows 10/11 x64，需安装 Microsoft Visual C++ 2015-2022 运行库（多数系统已自带）。
+运行环境要求：Windows 10/11 x64，需安装 Microsoft Visual C++ 2015-2022 运行库（多数系统已自带）。PyInstaller 不支持跨平台交叉编译，因此 exe 必须在 Windows 上构建。
 
 ## 数据来源与接口
 
@@ -145,12 +160,13 @@ pie = EXE(
 ## 反爬与异常处理
 
 1) 请求头伪装：统一携带浏览器 User-Agent，搜索与详情接口附带对应 Referer。
-2) 限速：单线程串行请求，相邻请求间隔 0.5s，不并发抓取详情页。
+2) 限速：同一 HTTP 客户端内加锁串行，相邻请求间隔 0.5s；网络调用全部在后台线程派发，不阻塞 UI。
 3) 重试：最多尝试 3 次，指数退避 0.8s / 1.6s 并叠加随机抖动，仅对超时、连接失败与 418/429/5xx 重试；其余 4xx 直接失败不空转。
 4) 超时：单次请求 10s，避免界面长时间无响应。
 5) 缓存兜底：每次成功响应写入本地 JSON 缓存；网络失败时读取缓存并在界面提示「数据可能不是最新」。
 6) 解析降级：字段缺失一律留空而非抛错；整页解析失败时显示「数据暂不可用」并提供重试按钮，程序不崩溃。
 7) 日志：异常写入 `%LOCALAPPDATA%/DoubanTools/app.log`，便于排查。
+8) 详情竞态：快速连点多部影片时以最新一次点击为准，过期响应直接丢弃，避免详情串图。
 
 ## 免责声明
 
