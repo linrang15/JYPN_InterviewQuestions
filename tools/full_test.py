@@ -32,8 +32,8 @@ if os.name == "nt":
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import requests  # noqa: E402
-from PySide6.QtCore import QSettings  # noqa: E402
-from PySide6.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
+from PySide6.QtCore import QPropertyAnimation, QSettings, Qt  # noqa: E402
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QScrollArea  # noqa: E402
 
 QSettings.setDefaultFormat(QSettings.Format.IniFormat)
 
@@ -41,8 +41,10 @@ from app import douban, net  # noqa: E402
 from app.models import City, MovieBrief, MovieDetail  # noqa: E402
 from app.ui import disclaimer  # noqa: E402
 from app.ui import main_window as mw  # noqa: E402
+from app.ui import theme  # noqa: E402
+from app.ui.glow_button import GlowButton  # noqa: E402
 from app.ui.main_window import (  # noqa: E402
-    VIEW_NOWPLAYING, VIEW_RANK, VIEW_SEARCH, MainWindow,
+    VIEW_NOWPLAYING, VIEW_RANK, VIEW_SEARCH, MainWindow, _city_sort_key,
 )
 
 RESULTS: list[tuple[str, str, str]] = []
@@ -228,8 +230,10 @@ def test_startup(app: QApplication, window: MainWindow) -> None:
 
     check("启动：城市数不少于 300", len(window._cities) >= 300,
           f"{len(window._cities)} 个")
-    check("启动：下拉城市数与数据一致",
-          window._city_combo.count() == len(window._cities))
+    selectable = sum(1 for i in range(window._city_combo.count())
+                     if window._city_combo.itemData(i) is not None)
+    check("启动：下拉可选城市数与数据一致",
+          selectable == len(window._cities), f"{selectable} 个")
     movies = window._view_data[VIEW_NOWPLAYING]
     check("热映：条目具备 id/片名",
           all(m.id and m.title for m in movies), f"{len(movies)} 部")
@@ -320,6 +324,44 @@ def test_rank(app: QApplication, window: MainWindow) -> None:
     check("导航：切回正在热映复用内存数据",
           window._view == VIEW_NOWPLAYING and rows(window) == len(
               window._view_data.get(VIEW_NOWPLAYING, [])))
+
+
+def test_city_sorting(window: MainWindow) -> None:
+    model = window._city_combo.model()
+    letters = []
+    disabled_ok = True
+    for row in range(model.rowCount()):
+        item = model.item(row)
+        if item.data(Qt.ItemDataRole.UserRole) is None:
+            letters.append(item.text())
+            if item.flags() != Qt.ItemFlag.NoItemFlags:
+                disabled_ok = False
+    check("城市：按拼音首字母分组插入字母行",
+          letters == sorted(set(letters)) and len(letters) >= 10,
+          f"{len(letters)} 组：{''.join(letters[:8])}…")
+    check("城市：字母分组行不可选", disabled_ok)
+    check("城市：列表按拼音排序",
+          window._cities == sorted(window._cities, key=_city_sort_key))
+    check("城市：首个城市落在首字母组",
+          bool(letters) and mw._city_letter(window._cities[0].name) == letters[0])
+
+
+def test_theme(app: QApplication, window: MainWindow) -> None:
+    check("主题：默认深色", theme.saved_theme() == theme.DARK)
+    window._toggle_theme()
+    app.processEvents()
+    check("主题：可切换到浅色", theme.saved_theme() == theme.LIGHT)
+    win_color = app.palette().color(app.palette().ColorRole.Window).name()
+    check("主题：浅色调色板生效",
+          win_color.lower() == theme.COLORS[theme.LIGHT]["window"].lower(), win_color)
+    check("主题：浅色 QSS 生效",
+          theme.COLORS[theme.LIGHT]["window"] in app.styleSheet())
+    check("主题：菜单文案随主题更新", "深色" in window._act_theme.text())
+    window._toggle_theme()
+    app.processEvents()
+    check("主题：切回深色并持久化",
+          theme.saved_theme() == theme.DARK
+          and QSettings("DoubanTools", "DoubanMovie").value("ui/theme") == theme.DARK)
 
 
 def do_search(window: MainWindow, keyword: str) -> None:
@@ -427,6 +469,15 @@ def test_detail(app: QApplication, window: MainWindow) -> None:
         check("详情：演职员信息已渲染",
               window._detail._lbl_credits.text().startswith("导演:"))
         check("详情：购票按钮可用", window._detail._btn_ticket.isEnabled())
+        check("详情：简介区域整宽展开",
+              (intro := window._detail.findChild(QScrollArea, "introScroll")) is not None
+              and intro.width() > 300,
+              f"{intro.width() if intro else 0}px")
+        check("购票按钮：使用流动光环按钮",
+              isinstance(window._detail._btn_ticket, GlowButton))
+        check("购票按钮：光环动画运行中",
+              window._detail._btn_ticket._anim.state()
+              == QPropertyAnimation.State.Running)
 
     # 快速连点：旧响应必须被丢弃
     old_id, new_id = "22000001", "22000002"
@@ -723,10 +774,12 @@ def main() -> int:
             check("前置条件：启动数据可用", False, "后续 UI 测试无法继续")
         else:
             test_city(app, window)
+            test_city_sorting(window)
             test_rank(app, window)
             test_search(app, window)
             detail_id = test_detail(app, window)
             test_ticket(window)
+            test_theme(app, window)
             test_offline_fallback(app, window, detail_id)
             test_menu_and_settings(app, window)
         test_launch_modes()

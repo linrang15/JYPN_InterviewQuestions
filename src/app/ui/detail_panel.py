@@ -14,14 +14,15 @@ from typing import Optional
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPushButton, QScrollArea,
+from PySide6.QtWidgets import (QHBoxLayout, QLabel, QScrollArea,
                                QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from ..models import MovieBrief, MovieDetail
+from .glow_button import GlowButton
 from .movie_grid import PosterLoader
 
-POSTER_W = 200
-POSTER_H = 280
+POSTER_W = 180
+POSTER_H = 252
 
 
 class DetailPanel(QWidget):
@@ -61,6 +62,7 @@ class DetailPanel(QWidget):
 
         self._txt_intro = QLabel()
         self._txt_intro.setWordWrap(True)
+        self._txt_intro.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         self._txt_intro.setObjectName("introText")
         self._txt_intro.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
 
@@ -70,25 +72,39 @@ class DetailPanel(QWidget):
         intro_area.setWidget(self._txt_intro)
         intro_area.setMinimumHeight(120)
 
-        self._btn_ticket = QPushButton("选座购票")
+        self._btn_ticket = GlowButton("选座购票")
         self._btn_ticket.setObjectName("primaryButton")
-        self._btn_ticket.setFixedWidth(140)
+        self._btn_ticket.setFixedWidth(160)
+        self._btn_ticket.setFixedHeight(38)
         self._btn_ticket.clicked.connect(self._on_ticket)
 
-        left = QVBoxLayout()
-        left.setSpacing(8)
-        left.addWidget(self._lbl_title)
-        left.addWidget(self._lbl_rate)
-        left.addWidget(self._lbl_meta)
-        left.addWidget(self._lbl_credits)
-        left.addWidget(intro_area, 1)
-        left.addWidget(self._btn_ticket, 0, Qt.AlignLeft)
+        info = QVBoxLayout()
+        info.setSpacing(6)
+        info.addWidget(self._lbl_title)
+        info.addWidget(self._lbl_rate)
+        info.addWidget(self._lbl_meta)
+        info.addWidget(self._lbl_credits)
+        info.addStretch(1)
 
-        body = QHBoxLayout()
+        top = QHBoxLayout()
+        top.setSpacing(16)
+        top.addWidget(self._lbl_poster, 0, Qt.AlignTop)
+        top.addLayout(info, 1)
+
+        section = QLabel("剧情简介")
+        section.setObjectName("sectionTitle")
+
+        ticket_row = QHBoxLayout()
+        ticket_row.addWidget(self._btn_ticket, 0, Qt.AlignLeft)
+        ticket_row.addStretch(1)
+
+        body = QVBoxLayout()
         body.setContentsMargins(16, 16, 16, 16)
-        body.setSpacing(16)
-        body.addWidget(self._lbl_poster, 0, Qt.AlignTop)
-        body.addLayout(left, 1)
+        body.setSpacing(10)
+        body.addLayout(top)
+        body.addWidget(section)
+        body.addWidget(intro_area, 1)
+        body.addLayout(ticket_row)
 
         content = QWidget()
         content.setLayout(body)

@@ -1,12 +1,14 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller 打包配置：单文件、无控制台、带图标。"""
 
+from PyInstaller.utils.hooks import collect_data_files
+
 a = Analysis(
     ['src/app/main.py'],
     pathex=['src'],
     binaries=[],
-    datas=[],
-    hiddenimports=['PySide6.QtNetwork'],
+    datas=collect_data_files('pypinyin'),
+    hiddenimports=['PySide6.QtNetwork', 'pypinyin'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

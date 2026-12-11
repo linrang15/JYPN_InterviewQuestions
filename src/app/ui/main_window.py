@@ -11,15 +11,16 @@ from __future__ import annotations
 from typing import Dict, List, Optional
 
 from PySide6.QtCore import QSettings, Qt, QUrl
-from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QKeySequence, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QButtonGroup, QComboBox, QCompleter, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QMainWindow, QMessageBox, QPushButton, QVBoxLayout, QWidget,
 )
+from pypinyin import lazy_pinyin
 
 from .. import net
 from ..models import City, MovieBrief
-from . import disclaimer
+from . import disclaimer, theme
 from .detail_panel import DetailPanel
 from .movie_grid import MovieGrid, PosterLoader
 from .worker import FetchWorker, Task, briefs_of, cities_of
@@ -36,54 +37,6 @@ NAV_LABELS = {
 RANK_TAGS = ("热门", "华语", "欧美")
 FALLBACK_CITY = City(uid="beijing", name="北京")
 
-QSS = """
-QMainWindow { background-color: #15171b; }
-QMenuBar { background-color: #1b1e22; border-bottom: 1px solid #2a2e35; }
-QMenuBar::item { padding: 6px 12px; background: transparent; }
-QMenuBar::item:selected { background: #2a3a4d; border-radius: 4px; }
-QMenu { background-color: #1f2228; border: 1px solid #33383f; padding: 4px; }
-QMenu::item { padding: 6px 22px; border-radius: 4px; }
-QMenu::item:selected { background: #2a3a4d; }
-QLabel#appTitle { font-size: 22px; font-weight: 700; color: #f1f3f4; }
-QLabel#appSub, QLabel#navHint, QLabel#detailSub { color: #9aa0a6; }
-QLabel#detailRate { color: #f5b301; font-size: 16px; font-weight: 600; }
-QLabel#detailPoster { background-color: #23262b; border-radius: 6px; color: #9aa0a6; }
-QFrame#panel { background-color: #1c1f24; border: 1px solid #2a2e35; border-radius: 10px; }
-QPushButton#navButton {
-    text-align: left; padding: 9px 12px; border: none; border-radius: 7px;
-    color: #c7cbd1; background: transparent;
-}
-QPushButton#navButton:hover { background: #23272e; }
-QPushButton#navButton:checked { background: #2a3a4d; color: #8ab4f8; font-weight: 600; }
-QLineEdit, QComboBox {
-    background-color: #23262b; border: 1px solid #33383f; border-radius: 7px;
-    padding: 6px 9px; selection-background-color: #4a90d9;
-}
-QLineEdit:focus, QComboBox:focus { border-color: #4a90d9; }
-QComboBox QAbstractItemView {
-    background-color: #23262b; border: 1px solid #33383f;
-    selection-background-color: #2a3a4d;
-}
-QPushButton {
-    background-color: #23262b; border: 1px solid #33383f; border-radius: 7px;
-    padding: 6px 16px;
-}
-QPushButton:hover { border-color: #4a90d9; }
-QPushButton#primaryButton {
-    background-color: #4a90d9; border: none; color: #0d1117; font-weight: 600;
-}
-QPushButton#primaryButton:hover { background-color: #5a9fe8; }
-QPushButton#primaryButton:disabled { background-color: #2f3a46; color: #8b949e; }
-QStatusBar { background-color: #1b1e22; border-top: 1px solid #2a2e35; }
-QLabel#cacheHint { color: #f5b301; padding-right: 8px; }
-QListView, QScrollArea { background: transparent; border: none; }
-QScrollArea#introScroll, QScrollArea#introScroll > QWidget { background: transparent; border: none; }
-QLabel#introText { background: transparent; }
-QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
-QScrollBar::handle:vertical { background: #3a3f47; border-radius: 5px; min-height: 30px; }
-QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
-"""
-
 
 def _settings() -> QSettings:
     return QSettings("DoubanTools", "DoubanMovie")
@@ -94,6 +47,19 @@ def _rate_value(movie: MovieBrief) -> float:
         return float(movie.rate)
     except (TypeError, ValueError):
         return -1.0
+
+
+def _city_letter(name: str) -> str:
+    """城市拼音首字母（A-Z），非字母归入 # 组。"""
+    py = lazy_pinyin(name)
+    first = (py[0][:1] if py else name[:1]).upper()
+    return first if first.isascii() and first.isalpha() else "#"
+
+
+def _city_sort_key(city: City):
+    py = "".join(lazy_pinyin(city.name))
+    letter = _city_letter(city.name)
+    return (letter == "#", letter, py, city.name)
 
 
 class MainWindow(QMainWindow):
@@ -119,12 +85,16 @@ class MainWindow(QMainWindow):
         self._build_actions()
         self._build_ui()
         self._restore_geometry()
-        self.setStyleSheet(QSS)
         self._load_cities()
 
     # ---------------------------------------------------------------- UI 搭建
 
     def _build_actions(self) -> None:
+        self._act_theme = QAction("", self)
+        self._act_theme.setShortcut(QKeySequence("Ctrl+T"))
+        self._act_theme.triggered.connect(self._toggle_theme)
+        self._update_theme_action()
+
         self._act_refresh = QAction("刷新当前列表", self)
         self._act_refresh.setShortcut(QKeySequence(QKeySequence.StandardKey.Refresh))
         self._act_refresh.triggered.connect(self._reload_current)
@@ -140,6 +110,8 @@ class MainWindow(QMainWindow):
         quit_act.triggered.connect(self.close)
 
         tool_menu = self.menuBar().addMenu("工具")
+        tool_menu.addAction(self._act_theme)
+        tool_menu.addSeparator()
         tool_menu.addAction(self._act_refresh)
         tool_menu.addSeparator()
         tool_menu.addAction(self._act_clear_cache)
@@ -236,8 +208,8 @@ class MainWindow(QMainWindow):
         self._grid.retryRequested.connect(self._reload_current)
 
         self._detail = DetailPanel(self._loader)
-        self._detail.setMinimumWidth(390)
-        self._detail.setMaximumWidth(460)
+        self._detail.setMinimumWidth(400)
+        self._detail.setMaximumWidth(480)
         self._detail.ticketRequested.connect(self._on_ticket)
         self._detail.show_placeholder()
 
@@ -300,11 +272,29 @@ class MainWindow(QMainWindow):
             self._lbl_cache.show()
 
     def _populate_cities(self, cities: List[City]) -> None:
-        self._cities = list(cities)
-        self._city_combo.blockSignals(True)
-        self._city_combo.clear()
+        self._cities = sorted(cities, key=_city_sort_key)
+        model = QStandardItemModel(self)
+        accent = QColor(theme.colors()["accent"])
+        current_letter = None
         for city in self._cities:
-            self._city_combo.addItem(city.name, city.uid)
+            letter = _city_letter(city.name)
+            if letter != current_letter:
+                current_letter = letter
+                sep = QStandardItem(letter)
+                sep.setFlags(Qt.ItemFlag.NoItemFlags)
+                font = sep.font()
+                font.setBold(True)
+                sep.setFont(font)
+                sep.setForeground(accent)
+                sep.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                model.appendRow(sep)
+            item = QStandardItem(city.name)
+            item.setData(city.uid, Qt.ItemDataRole.UserRole)
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+            model.appendRow(item)
+
+        self._city_combo.blockSignals(True)
+        self._city_combo.setModel(model)
 
         completer = QCompleter([c.name for c in self._cities], self)
         completer.setFilterMode(Qt.MatchContains)
@@ -316,7 +306,11 @@ class MainWindow(QMainWindow):
         saved = str(_settings().value("ui/last_city", "beijing"))
         index = self._city_combo.findData(saved)
         if index < 0:
-            index = 0
+            index = next(
+                (i for i in range(self._city_combo.count())
+                 if self._city_combo.itemData(i) is not None),
+                0,
+            )
         self._city_combo.setCurrentIndex(index)
         self._city = City(
             uid=str(self._city_combo.itemData(index)),
@@ -327,7 +321,10 @@ class MainWindow(QMainWindow):
     def _on_city_activated(self, index: int) -> None:
         if index < 0 or index >= self._city_combo.count():
             return
-        uid = str(self._city_combo.itemData(index))
+        uid = self._city_combo.itemData(index)
+        if uid is None:          # 字母分组行不可选
+            return
+        uid = str(uid)
         name = self._city_combo.itemText(index)
         if self._city is not None and uid == self._city.uid:
             return
@@ -343,8 +340,12 @@ class MainWindow(QMainWindow):
         if not text:
             return
         index = self._city_combo.findText(text, Qt.MatchExactly)
+        if index >= 0 and self._city_combo.itemData(index) is None:
+            index = -1
         if index < 0:
             for i in range(self._city_combo.count()):
+                if self._city_combo.itemData(i) is None:
+                    continue
                 if text in self._city_combo.itemText(i):
                     index = i
                     break
@@ -595,6 +596,27 @@ class MainWindow(QMainWindow):
         QMessageBox.information(
             self, "购票免责声明", "已重置。下次点击「选座购票」时会再次弹出免责声明。"
         )
+
+    def _toggle_theme(self) -> None:
+        theme.set_theme(theme.next_theme())
+        self._update_theme_action()
+        self._refresh_separator_colors()
+
+    def _update_theme_action(self) -> None:
+        current = theme.saved_theme()
+        self._act_theme.setText(
+            "切换为浅色主题" if current == theme.DARK else "切换为深色主题"
+        )
+
+    def _refresh_separator_colors(self) -> None:
+        accent = QColor(theme.colors()["accent"])
+        model = self._city_combo.model()
+        if model is None:
+            return
+        for row in range(model.rowCount()):
+            item = model.item(row)
+            if item is not None and item.data(Qt.ItemDataRole.UserRole) is None:
+                item.setForeground(accent)
 
     # ---------------------------------------------------------------- 状态与线程
 

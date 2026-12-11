@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QLabel, QListView,
 
 from .. import douban, net
 from ..models import MovieBrief
+from . import theme
 
 # ---------------------------------------------------------------- 常量
 
@@ -31,11 +32,6 @@ TITLE_H = 40          # 片名区高度
 RATE_H = 22           # 评分条高度
 CARD_H = POSTER_H + TITLE_H + RATE_H + 18   # 18 = 上边距6 + 海报后间距6 + 下边距6
 LRU_LIMIT = 200       # 内存中保留的海报张数
-
-COLOR_PLACEHOLDER = QColor("#2b2f36")
-COLOR_TEXT = QColor("#e8eaed")
-COLOR_SUB = QColor("#9aa0a6")
-COLOR_RATE = QColor("#f5b301")
 
 
 # ---------------------------------------------------------------- 海报异步加载
@@ -157,11 +153,12 @@ class MovieDelegate(QStyledItemDelegate):
             return super().paint(painter, option, index)
 
         painter.save()
+        c = theme.colors()
         rect = option.rect
         # 选中态背景
         if option.state & QStyle.StateFlag.State_Selected:
-            painter.setPen(QPen(QColor("#4a90d9"), 2))
-            painter.setBrush(QColor("#2a3a4d"))
+            painter.setPen(QPen(QColor(c["accent"]), 2))
+            painter.setBrush(QColor(c["selectedBg"]))
             painter.drawRoundedRect(rect.adjusted(1, 1, -2, -2), 6, 6)
         else:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -179,11 +176,11 @@ class MovieDelegate(QStyledItemDelegate):
             painter.drawPixmap(poster_rect.topLeft() - QPoint(dx, dy), scaled)
             painter.setClipping(False)
         else:
-            painter.setBrush(COLOR_PLACEHOLDER)
+            painter.setBrush(QColor(c["placeholder"]))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawRoundedRect(poster_rect, 4, 4)
             fm = QFontMetrics(option.font)
-            painter.setPen(COLOR_SUB)
+            painter.setPen(QColor(c["sub"]))
             painter.drawText(poster_rect, Qt.AlignCenter,
                              fm.elidedText(it.title or "暂无海报", Qt.ElideMiddle,
                                            poster_rect.width() - 12))
@@ -192,7 +189,7 @@ class MovieDelegate(QStyledItemDelegate):
         y = poster_rect.bottom() + 6
         title_rect = QRect(rect.left() + 6, y, rect.width() - 12, TITLE_H)
         fm = QFontMetrics(option.font)
-        painter.setPen(COLOR_TEXT)
+        painter.setPen(QColor(c["text"]))
         painter.drawText(title_rect, Qt.AlignTop | Qt.AlignHCenter | Qt.TextWordWrap,
                          fm.elidedText(it.title or "未知片名", Qt.ElideRight,
                                        title_rect.width() * 2))
@@ -200,7 +197,7 @@ class MovieDelegate(QStyledItemDelegate):
         # 评分
         rate_rect = QRect(rect.left() + 6, title_rect.bottom(),
                           rect.width() - 12, RATE_H)
-        painter.setPen(COLOR_RATE if it.rate else COLOR_SUB)
+        painter.setPen(QColor(c["rate"]) if it.rate else QColor(c["sub"]))
         rate_text = f"★ {it.rate}" if it.rate else "暂无评分"
         painter.drawText(rate_rect, Qt.AlignCenter,
                          fm.elidedText(rate_text, Qt.ElideRight, rate_rect.width()))
