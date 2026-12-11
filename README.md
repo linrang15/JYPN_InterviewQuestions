@@ -58,6 +58,7 @@
 │   └── icon.ico           应用图标（多尺寸）
 ├── build.spec             PyInstaller 打包配置
 ├── build.bat              Windows 一键打包脚本
+├── vendor/                Python 3.12.10 Windows 官方安装包（编译机双击安装）
 ├── docs/
 │   └── screenshots/       界面截图
 ├── tools/                 解析回归、全量测试、接口探测与图标生成脚本
@@ -110,7 +111,7 @@ python tools/full_test.py
 
 # 打包（Windows）
 
-前提：Windows 10/11 x64，已安装 Python 3.10+，安装时勾选 **Add python.exe to PATH**。
+前提：Windows 10/11 x64。仓库内置 Python 3.12.10 官方安装包：双击 `vendor\python-3.12.10-amd64.exe`，第一屏勾选 **Add python.exe to PATH** 后 Install Now；若命令仍指向 Microsoft Store 占位别名，在「设置 → 应用 → 高级应用设置 → 应用执行别名」关闭 python.exe / python3.exe。已装 Python 3.10–3.13 的机器可跳过安装。安装包与 python.org 官方大小一致（26,964,224 字节），sha256 `67b5635e80ea51072b87941312d00ec8927c4db9ba18938f7ad2d27b328b95fb`。
 
 方式一（自动）：双击 `build.bat`，脚本会自动创建 `.venv`、安装依赖、打包，并把产物复制到 `Releases\豆瓣热映.exe`。
 
@@ -129,7 +130,7 @@ python -m PyInstaller build.spec --noconfirm
    ```bat
    git clone https://github.com/linrang15/JYPN_InterviewQuestions.git
    ```
-2. 在该电脑执行 `build.bat` 生成 exe；也可以直接把已打好的 `Releases\豆瓣热映.exe` 拷贝过去（单文件，无需安装 Python）。
+2. 该电脑若未装 Python，先双击 `vendor\python-3.12.10-amd64.exe` 安装（勾选 Add to PATH）；再执行 `build.bat` 生成 exe。也可以直接把已打好的 `Releases\豆瓣热映.exe` 拷贝过去（单文件，无需安装 Python）。
 3. 双击运行。首次启动时 Windows SmartScreen 可能提示「Windows 已保护你的电脑」，点击「更多信息」→「仍要运行」；杀毒软件误报时加入信任即可。
 4. 日志与缓存位于 `%LOCALAPPDATA%\DoubanTools\`（`app.log` 与 `cache\`），排查问题时可直接查看。
 
@@ -182,3 +183,8 @@ gh release create v1.0.0 "Releases/豆瓣热映.exe" --title "v1.0.0" --notes "�
 2) 购票跳转的城市由猫眼按访问 IP 定位，与工具内所选城市可能不一致（例如在揭阳选择后跳到广州），界面已提示用户手动确认影院城市。
 3) 搜索接口按关键词返回全站影片：先用当前城市热映 ID 过滤，无匹配时回退全站结果并在状态栏提示。
 4) 未做登录态，因此不含「想看」「看过」等个人化数据。
+
+# 联系方式 
+1) 作者：ruanglin 尸疯
+2) 邮箱：linrang15@gmail.com
+3) 手机同电话：18007665440

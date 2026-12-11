@@ -6,6 +6,8 @@ build/
 dist/
 Releases/
 *.exe
+# 例外：随仓库分发的 Python 官方安装包（编译机用）
+!vendor/python-3.12.10-amd64.exe
 
 # 本地抓取的页面与面试材料，不进入公开仓库
 gz.html
