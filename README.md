@@ -65,8 +65,8 @@
 
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/<your-name>/<your-repo>.git
-cd <your-repo>
+git clone https://github.com/linrang15/JYPN_InterviewQuestions.git
+cd JYPN_InterviewQuestions
 
 # 2. 建议使用虚拟环境
 python -m venv .venv
