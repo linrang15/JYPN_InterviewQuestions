@@ -507,7 +507,9 @@ class MainWindow(QMainWindow):
         if gen != self._gen[VIEW_SEARCH]:
             return
         raw = briefs_of(payload)
-        filtered = [m for m in raw if m.id in self._city_ids] if self._city_ids else []
+        # 命中本城热映时复用热映列表对象，保证海报/评分/上映日与热映栏完全一致
+        now_by_id = {m.id: m for m in self._view_data.get(VIEW_NOWPLAYING, [])}
+        filtered = [now_by_id[m.id] for m in raw if m.id in now_by_id]
 
         if filtered:
             movies = filtered
