@@ -136,10 +136,11 @@ def search(keyword: str, limit: int = 30) -> List[MovieBrief]:
             continue
         year = (it.get("year") or "").strip()
         head = (it.get("card_subtitle") or "").split("/")[0].strip()
+        score = head[:-1] if head.endswith("分") else ""
         out.append(MovieBrief(
             id=m.group(1),
             title=(it.get("title") or "").strip(),
-            rate=head[:-1] if head.endswith("分") else "",
+            rate=score if score.replace(".", "", 1).isdigit() else "",
             cover=(it.get("cover_url") or "").strip(),
             year=year,
             release=year,
