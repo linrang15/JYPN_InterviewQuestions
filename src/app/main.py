@@ -1,9 +1,4 @@
-"""程序入口：初始化日志、主题与主窗口。
-
-两种启动方式均可：
-    python src/app/main.py
-    cd src && python -m app.main
-"""
+"""程序入口：初始化日志、主题与主窗口。"""
 from __future__ import annotations
 
 import logging

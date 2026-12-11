@@ -1,13 +1,13 @@
 """数据层：把豆瓣网页/接口解析成 models 中的对象。
 
 解析依据（均为实测确认的真实结构）：
-- 城市清单：/cinema/nowplaying/{city}/ 页面内 <a class="city-item" ... uid="beijing">北京</a>
-- 正在热映：同页 <li id=".." class="list-item" data-title/data-score/data-star/data-release/
+-- 城市清单：/cinema/nowplaying/{city}/ 页面内 <a class="city-item" ... uid="beijing">北京</a>
+-- 正在热映：同页 <li id=".." class="list-item" data-title/data-score/data-star/data-release/
             data-duration/data-region/data-director/data-actors/data-votecount/data-subject>
             海报在同块内部的 <li class="poster"> 下的 <img src>
-- 搜索：/j/subject_suggest?q={kw} 返回 JSON 数组，字段 title/img/year/url
-- 榜单：/j/search_subjects 返回 {"subjects":[{id,title,rate,url,cover}]}
-- 详情：m.douban.com/rexxar/api/v2/movie/{id} 返回 title/year/rating/countries/
+-- 搜索：/j/subject_suggest?q={kw} 返回 JSON 数组，字段 title/img/year/url
+-- 榜单：/j/search_subjects 返回 {"subjects":[{id,title,rate,url,cover}]}
+-- 详情：m.douban.com/rexxar/api/v2/movie/{id} 返回 title/year/rating/countries/
         pubdate/durations/directors/actors/genres/intro
 注意：score/star/release/votecount 只有部分条目存在（未上映或数据缺失的影片没有），
      因此一律用 .get 取值，缺失留空，不抛错。

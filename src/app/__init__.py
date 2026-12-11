@@ -7,4 +7,4 @@
     ui       PySide6 界面层，只依赖 models，不直接发请求
 """
 
-__version__ = "1.0.0"
+__version__ = "1.2.0"

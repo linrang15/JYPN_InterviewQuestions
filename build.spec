@@ -1,4 +1,3 @@
-# -*- mode: python ; coding: utf-8 -*-
 """PyInstaller 打包配置：单文件、无控制台、带图标。"""
 
 from PyInstaller.utils.hooks import collect_data_files
