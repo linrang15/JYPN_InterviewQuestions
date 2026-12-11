@@ -1,11 +1,11 @@
 @echo off
-chcp 65001 >nul
+chcp 936 >nul
 setlocal
 cd /d "%~dp0"
 
 where python >nul 2>nul
 if errorlevel 1 (
-  echo [é”™è¯¯] æœªæ‰¾åˆ° pythonï¼Œè¯·å…ˆå®‰è£… Python 3.10+ å¹¶å‹¾é€‰ Add to PATHã€‚
+  echo [´íÎó] Î´ÕÒµ½ python£¬ÇëÏÈ°²×° Python 3.10+ ²¢¹´Ñ¡ Add to PATH¡£
   pause
   exit /b 1
 )
@@ -20,14 +20,14 @@ python -m pip install -r requirements.txt
 
 python -m PyInstaller build.spec --noconfirm
 if errorlevel 1 (
-  echo [é”™è¯¯] æ‰“åŒ…å¤±è´¥ï¼Œè¯·æŸ¥çœ‹ä¸Šæ–¹æ—¥å¿—ã€‚
+  echo [´íÎó] ´ò°üÊ§°Ü£¬Çë²é¿´ÉÏ·½ÈÕÖ¾¡£
   pause
   exit /b 1
 )
 
 if not exist Releases mkdir Releases
-copy /Y "dist\è±†ç“£çƒ­æ˜ .exe" "Releases\è±†ç“£çƒ­æ˜ .exe" >nul
+copy /Y "dist\¶¹°êÈÈÓ³.exe" "Releases\¶¹°êÈÈÓ³.exe" >nul
 
 echo.
-echo æ‰“åŒ…å®Œæˆï¼šReleases\è±†ç“£çƒ­æ˜ .exe
+echo ´ò°üÍê³É£ºReleases\¶¹°êÈÈÓ³.exe
 pause
