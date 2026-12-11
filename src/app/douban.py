@@ -120,21 +120,27 @@ def search(keyword: str, limit: int = 30) -> List[MovieBrief]:
     kw = keyword.strip()
     if not kw:
         return []
+    # subject_suggest 自 2026-12 起对任意关键词返回空数组，改走 www 搜索卡片接口
     data = net.web_client().get_json(
-        "https://movie.douban.com/j/subject_suggest",
+        "https://www.douban.com/j/search_suggest",
         params={"q": kw},
         cache_key=f"search:{kw}",
     )
     out: List[MovieBrief] = []
-    for it in data if isinstance(data, list) else []:
+    cards = data.get("cards") if isinstance(data, dict) else None
+    for it in cards if isinstance(cards, list) else []:
+        if it.get("type") != "movie":
+            continue
         m = RE_SUBJECT_ID.search(it.get("url", "") or "")
         if not m:
             continue
         year = (it.get("year") or "").strip()
+        head = (it.get("card_subtitle") or "").split("/")[0].strip()
         out.append(MovieBrief(
             id=m.group(1),
             title=(it.get("title") or "").strip(),
-            cover=(it.get("img") or "").strip(),
+            rate=head[:-1] if head.endswith("分") else "",
+            cover=(it.get("cover_url") or "").strip(),
             year=year,
             release=year,
             source="search",

@@ -121,11 +121,14 @@ python -m PyInstaller build.spec --noconfirm
 
 豆瓣未提供公开 API，项目使用其网页端与移动端接口，均为公开可访问地址：
 
+搜索：`https://www.douban.com/j/search_suggest?q={kw}`，取 `cards` 中 `type=movie` 的卡片（url / title / cover_url / card_subtitle / year），评分从 subtitle 首段「X.X分」解析。
+
 已废弃/不可用（实测）：
 
 1. `m.douban.com/rexxar/api/v2/movie/in_theaters`、`for_each_site`：返回 404。
 2. PC 详情页 `movie.douban.com/subject/{id}/`：requests 直连被 302 到 `sec.douban.com` 反爬页，故详情改走移动端接口。
 3. `api.douban.com/v2`：需要 apikey，返回 403。
+4. `movie.douban.com/j/subject_suggest`：2026-12 起对任意关键词返回空数组 `[]`，搜索已改走上面的 www 卡片接口。
 
 # 反爬与异常处理
 
